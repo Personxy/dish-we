@@ -65,7 +65,12 @@ const request = (url, method, data, needToken = true) => {
           });
           reject(new Error("登录已过期，请重试"));
         } else {
-          reject(new Error(res.data.message || "请求失败"));
+          const message =
+            res.data?.error?.message ||
+            res.data?.message ||
+            (typeof res.data?.error === "string" ? res.data.error : "") ||
+            "请求失败";
+          reject(new Error(message));
         }
       },
       fail: (err) => {
