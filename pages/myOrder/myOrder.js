@@ -33,16 +33,86 @@ Page({
     if (token) {
       this.setData({ isLoggedIn: true });
       this.loadOrders();
+      this.openRemindedPlan();
     } else {
       this.setData({ isLoggedIn: false });
       app.ensureLogin("/pages/myOrder/myOrder").then((logged) => {
         if (logged) {
           this.setData({ isLoggedIn: true });
           this.loadOrders();
+          this.openRemindedPlan();
         } else {
           wx.showToast({ title: "请登录后查看订单", icon: "none" });
         }
       });
+    }
+  },
+
+  formatOrder(order) {
+    // 转换状态为中文
+    const statusMap = {
+      pending: "待处理",
+      confirmed: "已确认",
+      preparing: "处理中",
+      ready: "待取餐",
+      completed: "已完成",
+      canceled: "已取消",
+    };
+
+    // 生成商品概要
+    const itemNames = (order.items || []).map((item) => item.name);
+    const itemSummary = itemNames.join("、");
+
+    // 格式化时间的辅助函数
+    const formatDate = (dateString, includeYear = true) => {
+      if (!dateString) return "立即烹饪";
+
+      const date = new Date(dateString);
+
+      // 检查日期是否有效
+      if (isNaN(date.getTime())) return "无效日期";
+
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const day = String(date.getDate()).padStart(2, "0");
+      const hours = String(date.getHours()).padStart(2, "0");
+      const minutes = String(date.getMinutes()).padStart(2, "0");
+
+      return includeYear
+        ? `${year}-${month}-${day} ${hours}:${minutes}`
+        : `${month}-${day} ${hours}:${minutes}`;
+    };
+
+    // 格式化创建时间和预约时间
+    const createTime = formatDate(order.createdAt, true);
+    const scheduledTime = formatDate(order.scheduledTime, false);
+
+    return {
+      ...order,
+      x: 0,
+      id: order.id || order._id,
+      orderNo: order.orderNumber, // 订单编号
+      status: statusMap[order.status] || order.status,
+      itemSummary: itemSummary.length > 20 ? itemSummary.substring(0, 20) + "..." : itemSummary,
+      createTime: createTime,
+      appointmentTime: scheduledTime,
+    };
+  },
+
+  async openRemindedPlan() {
+    const id = app.globalData.reminderPlanId;
+    if (!id) return;
+    app.globalData.reminderPlanId = null;
+    this.reminderPlanRequest = id;
+    try {
+      const res = await orders.getOrders({ planId: id, limit: 1 });
+      if (this.reminderPlanRequest !== id) return;
+      const order = res.data?.[0];
+      if (!res.success || (order?.id || order?._id) !== id) throw new Error("未找到该制作计划");
+      this.openOrderDetail(this.formatOrder(order));
+    } catch {
+      if (this.reminderPlanRequest !== id) return;
+      wx.showToast({ title: "暂时无法打开该计划", icon: "none" });
     }
   },
 
@@ -122,58 +192,7 @@ Page({
           const pagination = res.pagination || {};
 
           // 处理订单数据
-          const processedOrders = ordersData.map((order) => {
-            // 添加滑动参数
-            order.x = 0;
-
-            // 转换状态为中文
-            const statusMap = {
-              pending: "待处理",
-              confirmed: "已确认",
-              preparing: "处理中",
-              ready: "待取餐",
-              completed: "已完成",
-              canceled: "已取消",
-            };
-
-            // 生成商品概要
-            const itemNames = order.items.map((item) => item.name);
-            const itemSummary = itemNames.join("、");
-
-            // 格式化时间的辅助函数
-            const formatDate = (dateString, includeYear = true) => {
-              if (!dateString) return "立即烹饪";
-
-              const date = new Date(dateString);
-
-              // 检查日期是否有效
-              if (isNaN(date.getTime())) return "无效日期";
-
-              const year = date.getFullYear();
-              const month = String(date.getMonth() + 1).padStart(2, "0");
-              const day = String(date.getDate()).padStart(2, "0");
-              const hours = String(date.getHours()).padStart(2, "0");
-              const minutes = String(date.getMinutes()).padStart(2, "0");
-
-              return includeYear
-                ? `${year}-${month}-${day} ${hours}:${minutes}`
-                : `${month}-${day} ${hours}:${minutes}`;
-            };
-
-            // 格式化创建时间和预约时间
-            const createTime = formatDate(order.createdAt, true);
-            const scheduledTime = formatDate(order.scheduledTime, false);
-
-            return {
-              ...order,
-              id: order._id, // 确保id字段一致
-              orderNo: order.orderNumber, // 订单编号
-              status: statusMap[order.status] || order.status,
-              itemSummary: itemSummary.length > 20 ? itemSummary.substring(0, 20) + "..." : itemSummary,
-              createTime: createTime,
-              appointmentTime: scheduledTime,
-            };
-          });
+          const processedOrders = ordersData.map((order) => this.formatOrder(order));
 
           // 更新数据
           this.setData({
@@ -362,7 +381,10 @@ Page({
 
   // 显示订单详情
   showOrderDetail: function (e) {
-    const order = e.currentTarget.dataset.order;
+    this.openOrderDetail(e.currentTarget.dataset.order);
+  },
+
+  openOrderDetail(order) {
     const enhancedItems = (order.items || []).map((item) => {
       const ingredientsText =
         Array.isArray(item.ingredients) && item.ingredients.length > 0

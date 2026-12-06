@@ -16,6 +16,7 @@ const ordersApi = {
     // 添加分页参数
     if (params.page) queryParams.push(`page=${params.page}`);
     if (params.limit) queryParams.push(`limit=${params.limit}`);
+    if (params.planId) queryParams.push(`planId=${encodeURIComponent(params.planId)}`);
     
     // 添加筛选参数
     if (params.status) queryParams.push(`status=${params.status}`);

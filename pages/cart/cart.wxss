@@ -130,6 +130,26 @@
   margin-bottom: 30rpx;
 }
 
+.wechat-reminder {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 24rpx;
+  background-color: var(--surface-color);
+}
+
+.wechat-reminder-label {
+  display: block;
+  font-size: 28rpx;
+}
+
+.wechat-reminder-note {
+  display: block;
+  color: var(--gray-5);
+  font-size: 24rpx;
+  font-weight: 400;
+}
+
 .info-label {
   font-size: 28rpx;
   color: var(--gray-5);

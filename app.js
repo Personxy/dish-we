@@ -9,6 +9,14 @@ App({
     isNewUser: false, // 是否是新用户
     loginSuccessCallback: null, // 添加登录成功回调函数
     returnUrl: null,
+    reminderPlanId: null,
+  },
+
+  onShow(options) {
+    const id = options?.query?.planId;
+    if (options?.path === "pages/myOrder/myOrder" && typeof id === "string" && /^[0-9a-f]{24}$/i.test(id)) {
+      this.globalData.reminderPlanId = id;
+    }
   },
 
   onLaunch: function () {

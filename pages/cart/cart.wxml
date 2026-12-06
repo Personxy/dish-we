@@ -40,6 +40,13 @@
       <t-cell title="制作时间" hover note="{{datetimeText || '立即烹饪'}}" arrow data-mode="datetime" bindtap="showPicker" t-class="panel-item" />
       <t-date-time-picker title="制作时间" visible="{{datetimeVisible}}" mode="second" value="{{datetime}}" format="YYYY-MM-DD HH:mm:ss" bindchange="onConfirm" bindpick="onColumnChange" bindcancel="hidePicker" />
     </view>
+    <view class="info-item wechat-reminder">
+      <view>
+        <text class="wechat-reminder-label">微信通知</text>
+        <text class="wechat-reminder-note">{{datetimeText ? '保存后确认 · 制作前 30 分钟提醒' : '保存后发送计划确认'}}</text>
+      </view>
+      <switch color="#4c6043" checked="{{wechatNotifications}}" disabled="{{isSubmitting}}" bindchange="onWechatNotificationsChange" aria-label="微信通知" />
+    </view>
     <!-- 备注输入 -->
     <view class="info-item">
       <view class="info-label">备注</view>

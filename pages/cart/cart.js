@@ -1,5 +1,12 @@
 const app = getApp();
 import api from "../../utils/api"; // 引入API模块
+const PLAN_CONFIRMATION_TEMPLATE_ID = "xJTrGONBchtYFBgfuZ1aX4jw31H-VY9_LlTYm4rE_eI";
+const PLAN_REMINDER_TEMPLATE_ID = "9UgUWTupmdwwVOAzwqr37aKO-bW2oORGb273OGi-UTc";
+
+function isSubscribed(result, templateId) {
+  const choice = result?.[templateId];
+  return choice === "accept" || choice === "acceptWithAudio";
+}
 
 Page({
   data: {
@@ -12,6 +19,7 @@ Page({
     datetimeVisible: false, // 控制日期时间选择器显隐
     datetime: 0, // 选中的时间戳（ms）
     datetimeText: "", // 显示在 t-cell 的文本
+    wechatNotifications: false,
     isSubmitting: false, // 是否正在提交
   },
 
@@ -156,9 +164,11 @@ Page({
     });
   },
 
-  // 提交订单
-  // 提交订单
-  submitOrder: function () {
+  onWechatNotificationsChange(e) {
+    this.setData({ wechatNotifications: e.detail.value });
+  },
+
+  async submitOrder() {
     if (this.data.isSubmitting) return;
 
     if (this.data.cartItems.length === 0) {
@@ -175,15 +185,15 @@ Page({
       return;
     }
 
-    this.setData({
-      isSubmitting: true,
-    });
+    const scheduled = !!this.data.datetimeText;
+    const scheduledTime = scheduled ? new Date(this.data.datetime) : null;
+    if (scheduled && !(scheduledTime.getTime() > Date.now())) {
+      wx.showToast({ title: "请选择未来的制作时间", icon: "none" });
+      return;
+    }
 
-    // 显示加载中提示
-    wx.showLoading({
-      title: "提交中...",
-      mask: true,
-    });
+    const notificationsRequested = this.data.wechatNotifications;
+    this.setData({ isSubmitting: true });
 
     // 准备订单数据
     const items = this.data.cartItems.map((item) => ({
@@ -191,21 +201,34 @@ Page({
       quantity: item.count, // 数量
     }));
 
-    // 处理预约时间（使用 datetime 时间戳）
-    const scheduledTime = this.data.datetimeText ? new Date(this.data.datetime) : new Date();
-
     // 构建API请求数据
     const orderData = {
       items: items,
-      scheduledTime: scheduledTime.toISOString(),
+      scheduledTime: scheduledTime?.toISOString() ?? null,
       customRemark: this.data.remark || "", // 自定义备注
       // 可以添加其他可选字段
       // contactPhone: app.globalData.userInfo?.phone, // 如果有用户信息，可以添加联系电话
       // paymentMethod: "wechat" // 默认支付方式
     };
 
+    if (notificationsRequested) {
+      const tmplIds = [PLAN_CONFIRMATION_TEMPLATE_ID];
+      if (scheduled) tmplIds.push(PLAN_REMINDER_TEMPLATE_ID);
+      const result = await new Promise((resolve) => {
+        wx.requestSubscribeMessage({
+          tmplIds,
+          success: resolve,
+          fail: () => resolve({}),
+        });
+      }).catch(() => ({}));
+      orderData.confirmByWechat = isSubscribed(result, PLAN_CONFIRMATION_TEMPLATE_ID);
+      orderData.notifyByWechat = scheduled && isSubscribed(result, PLAN_REMINDER_TEMPLATE_ID);
+    }
+
+    wx.showLoading({ title: "提交中...", mask: true });
+
     // 调用创建订单API
-    api.orders
+    return api.orders
       .createOrder(orderData)
       .then((res) => {
         // 隐藏加载提示
@@ -215,11 +238,21 @@ Page({
           app.clearCart();
 
           this.getCartItems();
-          this.setData({ isSubmitting: false });
+          this.setData({ isSubmitting: false, wechatNotifications: false });
+
+          let title = "制作计划已保存";
+          if (notificationsRequested) {
+            const enabled = [];
+            if (res.data?.confirmation) enabled.push("确认");
+            if (res.data?.reminder) enabled.push("提醒");
+            title = enabled.length
+              ? "计划已保存，已开启" + enabled.join("和") + "通知"
+              : "计划已保存，微信通知未开启";
+          }
 
           wx.switchTab({
             url: "/pages/myOrder/myOrder",
-            complete: () => wx.showToast({ title: "制作计划已保存", icon: "success" }),
+            complete: () => wx.showToast({ title, icon: notificationsRequested ? "none" : "success" }),
           });
 
           // 可以将订单信息保存到全局数据中，方便在订单页面显示
