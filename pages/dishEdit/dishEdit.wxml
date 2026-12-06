@@ -1,4 +1,4 @@
-<view class="dish-edit-container">
+<view class="dish-edit-container" wx:if="{{formReady}}">
   <!-- Tab 栏 -->
   <view class="tab-container">
     <view class="tab-item {{activeTab === 'basic' ? 'active' : ''}}" bindtap="switchTab" data-tab="basic">
@@ -17,12 +17,12 @@
         <view class="form-item">
           <view class="form-label">菜品图片</view>
           <view class="image-uploader" bindtap="chooseImage">
-            <image wx:if="{{tempImagePath || dishForm.image}}" class="dish-image" src="{{tempImagePath || dishForm.image.url}}" mode="aspectFill" catchtap="previewImage"></image>
+            <image wx:if="{{tempImagePath || dishForm.image}}" class="dish-image" src="{{tempImagePath || dishForm.image}}" mode="aspectFill" catchtap="previewImage"></image>
             <view wx:if="{{tempImagePath || dishForm.image}}" class="image-delete" catchtap="deleteImage">
               ×
             </view>
             <view wx:else class="upload-placeholder">
-              <image class="upload-icon" src="/images/upload.png" mode="aspectFit"></image>
+              <t-icon class="upload-icon" name="upload" size="48rpx" />
               <text>点击上传</text>
             </view>
           </view>
@@ -36,10 +36,10 @@
         <!-- 菜品分类 -->
         <view class="form-item">
           <view class="form-label">菜品分类</view>
-          <picker bindchange="onCategoryChange" value="{{categoryIndex}}" range="{{categories}}" range-key="name">
+          <picker bindchange="onCategoryChange" value="{{categoryIndex}}" range="{{categoryNames}}">
             <view class="form-picker">
-              <text>{{categories[categoryIndex].name || '请选择分类'}}</text>
-              <image class="down-icon" src="/images/down.png" mode="aspectFit"></image>
+              <text>{{categoryNames[categoryIndex]}}</text>
+              <t-icon class="down-icon" name="chevron-down" size="28rpx" />
             </view>
           </picker>
         </view>
@@ -56,6 +56,7 @@
       <!-- 引入烹饪信息组件 -->
       <cooking-info difficulty="{{dishForm.difficulty}}" difficultyText="{{difficultyText}}" ingredients="{{dishForm.ingredients}}" unitOptions="{{unitOptions}}" bindsetDifficulty="setDifficulty" bindshowIngredientModal="showIngredientModal" binddeleteIngredient="deleteIngredient" bindeditIngredient="editIngredient"></cooking-info>
     </view>
+    <button wx:if="{{isEditing}}" class="delete-dish" disabled="{{isSaving || isUploading}}" bindtap="deleteDish">删除菜品</button>
   </view>
   <!-- 食材添加弹窗 -->
   <view class="ingredient-modal" wx:if="{{showIngredientModal}}">
@@ -76,7 +77,7 @@
           <picker bindchange="onIngredientUnitChange" value="{{unitIndex}}" range="{{unitOptions}}">
             <view class="modal-form-picker">
               <text>{{unitOptions[unitIndex] || '请选择单位'}}</text>
-              <image class="down-icon" src="/images/down.png" mode="aspectFit"></image>
+              <t-icon class="down-icon" name="chevron-down" size="28rpx" />
             </view>
           </picker>
         </view>

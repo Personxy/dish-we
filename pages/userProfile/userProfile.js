@@ -33,14 +33,15 @@ Page({
         if (res.confirm) {
           user
             .logout()
-            .then(() => {
+            .then((res) => {
+              if (!res.success) throw new Error("退出登录失败");
               wx.showToast({
                 title: "已退出登录",
                 icon: "success",
               });
               setTimeout(() => {
                 wx.reLaunch({
-                  url: "/pages/index/index",
+                  url: "/pages/order/order",
                 });
               }, 1500);
             })
@@ -52,7 +53,7 @@ Page({
               app.globalData.userInfo = null;
               app.globalData.token = null;
               wx.reLaunch({
-                url: "/pages/index/index",
+                url: "/pages/order/order",
               });
             });
         }
@@ -141,8 +142,7 @@ Page({
           // 更新全局用户信息
           const userInfo = {
             ...app.globalData.userInfo,
-            username: res.data.username,
-            avatar: res.data.avatar, // 注意这里应该是avatar而不是avatarUrl
+            ...res.data,
           };
 
           // 更新全局数据
@@ -151,10 +151,13 @@ Page({
           // 缓存用户信息
           wx.setStorageSync("userInfo", userInfo);
 
-          // 跳转到首页
-          wx.switchTab({
-            url: "/pages/index/index",
-          });
+          if (app.globalData.isNewUser) {
+            app.globalData.isNewUser = false;
+            app.globalData.returnUrl = null;
+            wx.switchTab({ url: "/pages/order/order" });
+          } else {
+            wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/order/order" }) });
+          }
 
           wx.showToast({
             title: "信息已完善",

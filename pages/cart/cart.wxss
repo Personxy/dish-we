@@ -181,6 +181,7 @@
   height: 100rpx;
   background-color: #fff;
   display: flex;
+  justify-content: flex-end;
   align-items: center;
   padding: 0 30rpx;
   box-sizing: border-box;

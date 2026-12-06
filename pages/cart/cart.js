@@ -9,12 +9,14 @@ Page({
     remarkLength: 0, // 备注长度
     mode: "", // TDesign 选择器模式标识
     datetimeVisible: false, // 控制日期时间选择器显隐
-    datetime: Date.now(), // 选中的时间戳（ms）
+    datetime: 0, // 选中的时间戳（ms）
     datetimeText: "", // 显示在 t-cell 的文本
     isSubmitting: false, // 是否正在提交
   },
 
-  onLoad: function () {},
+  onLoad: function () {
+    this.setData({ datetime: Date.now() });
+  },
 
   onShow: function () {
     // 获取购物车数据
@@ -59,7 +61,7 @@ Page({
         // 数量为1时，询问是否删除
         wx.showModal({
           title: "提示",
-          content: "确定要删除该商品吗？",
+          content: "确定从计划中移除这道菜吗？",
           success: (res) => {
             if (res.confirm) {
               cartItems.splice(index, 1);
@@ -84,7 +86,7 @@ Page({
   clearCart: function () {
     wx.showModal({
       title: "提示",
-      content: "确定要清空购物车吗？",
+      content: "确定要清空当前计划吗？",
       success: (res) => {
         if (res.confirm) {
           app.clearCart();
@@ -129,13 +131,15 @@ Page({
   onConfirm: function (e) {
     const { value } = e?.detail || {};
     const { mode } = this.data;
-    const d = new Date(value);
+    const dateValue = typeof value === "string" ? value.replace(/^(\d{4}-\d{2}-\d{2}) /, "$1T") : value;
+    const d = new Date(dateValue);
+    if (Number.isNaN(d.getTime())) return;
     const pad = (n) => (n < 10 ? `0${n}` : `${n}`);
     const txt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(
       d.getMinutes(),
     )}:${pad(d.getSeconds())}`;
     this.setData({
-      [mode]: value,
+      [mode]: d.getTime(),
       [`${mode}Text`]: txt,
     });
     this.hidePicker();
@@ -167,7 +171,7 @@ Page({
 
     if (this.data.cartItems.length === 0) {
       wx.showToast({
-        title: "购物车为空",
+        title: "请先选菜",
         icon: "none",
       });
       return;
@@ -196,12 +200,7 @@ Page({
     }));
 
     // 处理预约时间（使用 datetime 时间戳）
-    let scheduledTime = null;
-    if (this.data.datetime) {
-      scheduledTime = new Date(this.data.datetime);
-    } else {
-      scheduledTime = new Date(Date.now() + 15 * 60 * 1000);
-    }
+    const scheduledTime = this.data.datetimeText ? new Date(this.data.datetime) : new Date();
 
     // 构建API请求数据
     const orderData = {
@@ -228,19 +227,9 @@ Page({
             cartItems: [],
           });
 
-          // 显示成功提示
-          wx.showToast({
-            title: "下单成功",
-            icon: "success",
-            duration: 2000,
-            success: () => {
-              // 跳转到订单页
-              setTimeout(() => {
-                wx.switchTab({
-                  url: "/pages/myOrder/myOrder",
-                });
-              }, 1500);
-            },
+          wx.switchTab({
+            url: "/pages/myOrder/myOrder",
+            complete: () => wx.showToast({ title: "制作计划已保存", icon: "success" }),
           });
 
           // 可以将订单信息保存到全局数据中，方便在订单页面显示
@@ -248,7 +237,7 @@ Page({
             app.globalData.lastOrder = res.data;
           }
         } else {
-          throw new Error(res.error || "下单失败");
+          throw new Error(res.error?.message || res.error || "保存制作计划失败");
         }
       })
       .catch((err) => {
@@ -261,7 +250,7 @@ Page({
         });
 
         // 根据错误状态码显示不同的错误信息
-        let errorMsg = "下单失败";
+        let errorMsg = "保存制作计划失败";
         if (err.statusCode === 400) {
           errorMsg = "参数错误，请检查订单信息";
         } else if (err.statusCode === 401) {

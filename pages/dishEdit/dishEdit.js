@@ -7,7 +7,9 @@ Page({
     isEditing: false, // 是否是编辑模式
     dishId: "", // 菜品ID
     categoryIndex: 0, // 分类选择器的索引
-    categoryNames: [], // 分类名称列表
+    categoryNames: [],
+    formReady: false,
+    isSaving: false,
     tempImagePath: "", // 临时图片路径
     descriptionLength: 0, // 描述文字长度
     isUploading: false, // 图片上传状态
@@ -59,154 +61,90 @@ Page({
     });
   },
 
-  onLoad: function (options) {
-    // 加载分类数据
-
-    // 如果有ID参数，则为编辑模式
-    if (options.id) {
-      this.setData({
-        isEditing: true,
-        dishId: options.id,
-      });
-
-      // 设置页面标题为"编辑菜品"
-      wx.setNavigationBarTitle({
-        title: "编辑菜品",
-      });
-
-      // 如果有传递的菜品数据，直接使用
-      if (options.dishData) {
-        try {
-          const dishData = JSON.parse(decodeURIComponent(options.dishData));
-          this.setDishData(dishData);
-        } catch (error) {
-          console.error("解析菜品数据失败", error);
-          wx.showToast({
-            title: "获取菜品数据失败",
-            icon: "none",
-            success: () => {
-              setTimeout(() => {
-                wx.navigateBack();
-              }, 1500);
-            },
-          });
-        }
-      } else {
-        // 如果没有传递菜品数据，则尝试从全局数据中获取
-        const globalDishes = app.globalData.dishes || [];
-        const dish = globalDishes.find((d) => d._id === options.id || d.id === options.id);
-
-        if (dish) {
-          this.setDishData(dish);
-        } else {
-          wx.showToast({
-            title: "获取菜品数据失败",
-            icon: "none",
-            success: () => {
-              setTimeout(() => {
-                wx.navigateBack();
-              }, 1500);
-            },
-          });
-        }
-      }
-    } else {
-      // 设置页面标题为"添加菜品"
-      wx.setNavigationBarTitle({
-        title: "添加菜品",
-      });
+  onLoad(options = {}) {
+    if (!this.isAdmin()) {
+      wx.switchTab({ url: "/pages/order/order" });
+      return;
     }
-    this.loadCategories();
+
+    this.channel = this.getOpenerEventChannel();
+    if (options.id) {
+      if (getCurrentPages().length < 2) {
+        wx.switchTab({ url: "/pages/order/order" });
+        return;
+      }
+      this.setData({ isEditing: true, dishId: options.id });
+      this.channel.on("dishToEdit", (dish) => {
+        if (dish.id !== options.id) return;
+        this.setDishData(dish);
+        this.loadCategories();
+      });
+    } else {
+      wx.setNavigationBarTitle({ title: "新增菜品" });
+      this.setData({ "dishForm.categoryId": options.categoryId || "" });
+      this.loadCategories();
+    }
   },
 
-  // 设置菜品数据到表单
-  setDishData: function (dish) {
+  isAdmin() {
+    return !!wx.getStorageSync("token") && wx.getStorageSync("userInfo")?.role === "admin";
+  },
+
+  setDishData(dish) {
+    const image = typeof dish.image === "string" ? dish.image : dish.image?.url || "";
+    this.savedName = dish.name;
     this.setData({
-      tempImagePath: dish.image.url || "", // 确保设置了 tempImagePath
-      descriptionLength: dish.description ? dish.description.length : 0,
+      tempImagePath: image,
+      descriptionLength: dish.description?.length || 0,
       dishForm: {
         name: dish.name || "",
-        categoryId: dish.category._id || "", // 兼容两种字段名
-        categoryName: dish.category.name, // 添加分类名称
-        image: dish.image.url || "",
+        categoryId: dish.categoryId || "",
+        image,
         description: dish.description || "",
         difficulty: dish.difficulty || 1,
-        ingredients: dish.ingredients || [],
+        ingredients: Array.isArray(dish.ingredients) ? dish.ingredients.map((item) => ({ ...item })) : [],
       },
     });
   },
 
-  // 加载分类数据
-  loadCategories: function () {
-    // 显示加载提示
-    wx.showLoading({
-      title: "加载中...",
-    });
-
-    // 使用API获取分类数据
-    categories
-      .getCategories()
-      .then((res) => {
-        wx.hideLoading();
-
-        if (res.success) {
-          const categories = res.data || [];
-
-          if (categories.length === 0) {
-            wx.showModal({
-              title: "提示",
-              content: "请先添加分类",
-              showCancel: false,
-              success: () => {
-                wx.navigateBack();
-              },
-            });
-            return;
-          }
-
-          const categoryNames = categories.map((item) => item.name);
-          const categoryIndex = categories.findIndex((item) => item._id === this.data.dishForm.categoryId);
-          this.setData({
-            categories: categories,
-            categoryIndex: categoryIndex,
-            categoryNames: categoryNames,
-          });
-        } else {
-          wx.showToast({
-            title: "获取分类失败",
-            icon: "none",
-            success: () => {
-              setTimeout(() => {
-                wx.navigateBack();
-              }, 1500);
-            },
-          });
-        }
-      })
-      .catch((err) => {
-        wx.hideLoading();
-        wx.showToast({
-          title: "获取分类失败",
-          icon: "none",
-          success: () => {
-            setTimeout(() => {
-              wx.navigateBack();
-            }, 1500);
-          },
-        });
+  async loadCategories() {
+    wx.showLoading({ title: "加载中…", mask: true });
+    try {
+      const res = await categories.getCategories();
+      if (!res.success) throw new Error("获取分类失败");
+      const list = res.data || [];
+      if (!list.length && !this.data.isEditing) throw new Error("请先添加分类");
+      const index = list.findIndex((category) => category.id === this.data.dishForm.categoryId);
+      this.setData({
+        categories: list,
+        categoryIndex: index + 1,
+        categoryNames: ["请选择分类", ...list.map((category) => category.name)],
+        "dishForm.categoryId": index >= 0 ? list[index].id : "",
+        formReady: true,
       });
+      wx.hideLoading();
+    } catch (error) {
+      wx.hideLoading();
+      wx.showModal({
+        title: "无法打开编辑表单",
+        content: error.message,
+        showCancel: false,
+        success: () => this.cancel(),
+      });
+    }
   },
 
   // 选择图片
   chooseImage: function () {
+    if (!this.isAdmin() || this.data.isUploading || this.data.isSaving) return;
     wx.chooseMedia({
       count: 1,
       sizeType: ["compressed"],
       sourceType: ["album", "camera"],
       success: (res) => {
-        // 获取选中图片的临时路径
-        console.log(res);
         const tempFilePath = res.tempFiles[0].tempFilePath;
+        const previousImage = this.data.dishForm.image;
+        const previousPath = this.data.tempImagePath;
 
         this.setData({
           tempImagePath: tempFilePath,
@@ -231,7 +169,7 @@ Page({
             });
           })
           .catch((err) => {
-            this.setData({ isUploading: false });
+            this.setData({ isUploading: false, tempImagePath: previousPath, "dishForm.image": previousImage });
             wx.showToast({
               title: err.message || "图片上传失败",
               icon: "none",
@@ -242,7 +180,7 @@ Page({
   },
   // 预览图片（放大查看）
   previewImage: function () {
-    const url = this.data.tempImagePath || (this.data.dishForm.image ? this.data.dishForm.image.url : "");
+    const url = this.data.tempImagePath || this.data.dishForm.image;
     if (url) {
       wx.previewImage({
         urls: [url],
@@ -251,7 +189,8 @@ Page({
     }
   },
   // 删除图片
-  deleteImage: function (e) {
+  deleteImage: function () {
+    if (this.data.isUploading || this.data.isSaving) return;
     // 不再需要阻止事件冒泡，因为我们在 wxml 中使用了 catchtap
     // e.stopPropagation();
 
@@ -395,13 +334,10 @@ Page({
   },
   // 分类选择变化
   onCategoryChange: function (e) {
-    const index = e.detail.value;
-    const category = this.data.categories[index];
-
+    const index = Number(e.detail.value);
     this.setData({
       categoryIndex: index,
-      "dishForm.categoryId": category._id,
-      "dishForm.categoryName": category.name,
+      "dishForm.categoryId": this.data.categories[index - 1]?.id || "",
     });
   },
 
@@ -589,77 +525,77 @@ Page({
     });
   },
 
-  // 修改保存菜品方法
-  saveDish: function () {
-    const { dishForm, isEditing, dishId, isUploading } = this.data;
-
-    // 表单验证
-    if (!this.validateForm()) {
-      return;
-    }
-
-    // 如果图片正在上传中，提示等待
-    if (isUploading) {
-      wx.showToast({
-        title: "图片上传中，请稍候",
-        icon: "none",
-      });
-      return;
-    }
-
-    // 显示加载提示
-    wx.showLoading({
-      title: isEditing ? "更新中..." : "创建中...",
-    });
-
-    // 准备提交的数据
-    const dishData = {
-      name: dishForm.name,
-      difficulty: this.data.dishForm.difficulty,
-      ingredients: this.data.dishForm.ingredients || [],
-      category: dishForm.categoryId, // 使用 category 字段
-
+  async saveDish() {
+    const { dishForm, isEditing, dishId } = this.data;
+    if (!this.isAdmin() || !this.data.formReady || this.data.isSaving || !this.validateForm()) return;
+    const data = {
+      name: dishForm.name.trim(),
+      difficulty: dishForm.difficulty,
+      ingredients: dishForm.ingredients,
+      category: dishForm.categoryId,
       description: dishForm.description,
-      image: {
-        url: dishForm.image, // 已上传的图片URL
-      },
+      image: { url: dishForm.image },
     };
 
-    // 根据是否编辑模式调用不同的API
-    const savePromise = isEditing ? dishes.updateDish(dishId, dishData) : dishes.createDish(dishData);
-    savePromise
-      .then((res) => {
-        if (res.success) {
-          wx.hideLoading();
-
-          wx.showToast({
-            title: isEditing ? "菜品已更新" : "菜品已添加",
-            icon: "success",
-            success: () => {
-              setTimeout(() => {
-                // 如果是创建菜品，直接跳转到菜品管理页面
-                if (!isEditing) {
-                  wx.redirectTo({
-                    url: "/pages/dishManage/dishManage?tab=dish",
-                  });
-                } else {
-                  // 如果是编辑菜品，返回上一页
-                  wx.navigateBack();
-                }
-              }, 1500);
-            },
-          });
-        } else {
-          throw new Error(res.error?.message || (isEditing ? "更新失败" : "创建失败"));
+    this.setData({ isSaving: true });
+    wx.showLoading({ title: "保存中…", mask: true });
+    try {
+      const res = await (isEditing ? dishes.updateDish(dishId, data) : dishes.createDish(data));
+      if (!res.success) throw new Error(res.error?.message || "保存菜品失败");
+      const id = res.data?.id || res.data?._id || dishId;
+      if (isEditing) {
+        const cart = app.getCartItems();
+        if (cart.some((item) => item.id === dishId)) {
+          app.setCartItems(cart.map((item) => item.id === dishId
+            ? { ...item, name: data.name, image: data.image }
+            : item));
         }
-      })
-      .catch((err) => {
-        wx.hideLoading();
-        wx.showToast({
-          title: err.message || (isEditing ? "更新失败" : "创建失败"),
-          icon: "none",
-        });
-      });
+      }
+      wx.hideLoading();
+      this.finishChange(
+        { action: isEditing ? "updated" : "created", dish: { id, name: data.name } },
+        isEditing ? "菜品已更新" : "菜品已添加",
+      );
+    } catch (error) {
+      wx.hideLoading();
+      this.setData({ isSaving: false });
+      wx.showToast({ title: error.message || "保存菜品失败", icon: "none" });
+    }
+  },
+
+  deleteDish() {
+    const { dishId, formReady, isSaving, isUploading } = this.data;
+    if (!this.isAdmin() || !dishId || !formReady || isSaving || isUploading) return;
+    const selected = app.getCartItems().some((item) => item.id === dishId);
+    wx.showModal({
+      title: "删除菜品",
+      content: "确定删除「" + this.savedName + "」吗？" + (selected ? "它也会从当前计划移除。" : ""),
+      confirmColor: "#e34d59",
+      success: async ({ confirm }) => {
+        if (!confirm || !this.isAdmin() || this.data.isSaving) return;
+        this.setData({ isSaving: true });
+        wx.showLoading({ title: "删除中…", mask: true });
+        try {
+          const res = await dishes.deleteDish(dishId);
+          if (!res.success) throw new Error(res.error?.message || "删除菜品失败");
+          if (selected) app.setCartItems(app.getCartItems().filter((item) => item.id !== dishId));
+          wx.hideLoading();
+          this.finishChange({ action: "deleted" }, "菜品已删除");
+        } catch (error) {
+          wx.hideLoading();
+          this.setData({ isSaving: false });
+          wx.showToast({ title: error.message || "删除菜品失败", icon: "none" });
+        }
+      },
+    });
+  },
+
+  finishChange(change, message) {
+    this.channel.emit("dishChanged", change);
+    wx.navigateBack({
+      success: () => wx.showToast({ title: message, icon: "success" }),
+      fail: () => wx.switchTab({ url: "/pages/order/order" }),
+    });
   },
 
   // 表单验证
@@ -674,11 +610,16 @@ Page({
       return false;
     }
 
-    if (!tempImagePath) {
+    if (!tempImagePath || !dishForm.image) {
       wx.showToast({
         title: "请上传菜品图片",
         icon: "none",
       });
+      return false;
+    }
+
+    if (!dishForm.categoryId) {
+      wx.showToast({ title: "请选择菜品分类", icon: "none" });
       return false;
     }
 
@@ -695,6 +636,6 @@ Page({
 
   // 取消
   cancel: function () {
-    wx.navigateBack();
+    if (!this.data.isSaving) wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/order/order" }) });
   },
 });

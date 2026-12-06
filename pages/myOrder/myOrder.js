@@ -142,7 +142,7 @@ Page({
 
             // 格式化时间的辅助函数
             const formatDate = (dateString, includeYear = true) => {
-              if (!dateString) return "立即取餐";
+              if (!dateString) return "立即烹饪";
 
               const date = new Date(dateString);
 
@@ -480,32 +480,49 @@ Page({
     });
   },
 
-  // 再来一单
-  reorder: function () {
-    const { items } = this.data.currentOrder;
-
-    // 清空当前购物车
-    app.clearCart();
-
-    // 将订单中的商品添加到购物车
-    const cartItems = [];
-    items.forEach((item) => {
-      cartItems.push({
-        id: item.dish, // 使用菜品ID
-        name: item.name,
-        count: item.quantity,
-        image: item.image,
+  reorder(e) {
+    const order = e?.currentTarget?.dataset?.order || this.data.currentOrder;
+    const previousItems = [];
+    for (const item of order?.items || []) {
+      const dish = item.dish;
+      const id = typeof dish === "string" ? dish : dish?.id || dish?._id;
+      const count = Number(item.quantity);
+      if (!id || !Number.isInteger(count) || count < 1) continue;
+      const image = item.image || dish.image;
+      previousItems.push({
+        id,
+        name: item.name || dish.name,
+        count,
+        image: typeof image === "string" ? { url: image } : image,
       });
-    });
-    app.setCartItems(cartItems);
+    }
+    if (!previousItems.length) {
+      wx.showToast({ title: "没有可再次制作的菜品", icon: "none" });
+      return;
+    }
 
-    // 关闭弹窗
-    this.closeOrderDetail();
+    const useItems = (merge) => {
+      const cart = merge ? app.getCartItems() : [];
+      const byId = new Map(cart.map((item) => [item.id, item]));
+      for (const item of previousItems) {
+        const existing = byId.get(item.id);
+        byId.set(item.id, existing ? { ...existing, count: Number(existing.count) + item.count } : item);
+      }
+      app.setCartItems([...byId.values()]);
+      this.closeOrderDetail();
+      wx.navigateTo({ url: "/pages/cart/cart" });
+    };
 
-    // 跳转到购物车页面
-    wx.navigateTo({
-      url: "/pages/cart/cart",
-    });
+    if (app.getCartItems().length) {
+      wx.showActionSheet({
+        itemList: ["合并到当前计划", "替换当前计划"],
+        success: ({ tapIndex }) => {
+          if (tapIndex === 0 || tapIndex === 1) useItems(tapIndex === 0);
+        },
+      });
+    } else {
+      useItems(false);
+    }
   },
 
   // 去点餐

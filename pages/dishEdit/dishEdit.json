@@ -4,6 +4,7 @@
   "navigationBarBackgroundColor": "#007AFF",
   "backgroundTextStyle": "light",
   "usingComponents": {
-    "cooking-info": "./components/cooking-info/cooking-info"
+    "cooking-info": "./components/cooking-info/cooking-info",
+    "t-icon": "tdesign-miniprogram/icon/icon"
   }
 }

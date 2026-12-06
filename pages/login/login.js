@@ -7,7 +7,7 @@ Page({
   },
 
   onLoad: function (options) {
-    let url = "/pages/index/index";
+    let url = "/pages/order/order";
     if (options && options.returnUrl) {
       url = decodeURIComponent(options.returnUrl);
     } else if (app.globalData.returnUrl) {
@@ -34,13 +34,15 @@ Page({
           this.setData({
             isLoading: false,
           });
-          const target = this.data.returnUrl || "/pages/index/index";
-          const tabPages = ["/pages/index/index", "/pages/order/order", "/pages/myOrder/myOrder"];
-          console.log(target);
-          if (tabPages.includes(target)) {
+          const target = this.data.returnUrl || "/pages/order/order";
+          const previous = getCurrentPages().slice(-2, -1)[0];
+          app.globalData.returnUrl = null;
+          if (previous && "/" + previous.route === target) {
+            wx.navigateBack();
+          } else if (["/pages/order/order", "/pages/myOrder/myOrder"].includes(target)) {
             wx.switchTab({ url: target });
           } else {
-            wx.navigateTo({ url: target });
+            wx.redirectTo({ url: target });
           }
         } else if (res.isNewUser) {
           // 新用户已经在app.js中跳转了，这里只需要停止loading
@@ -58,7 +60,7 @@ Page({
   },
 
   handleCancel: function () {
-    const target = "/pages/index/index";
-    wx.switchTab({ url: target });
+    app.globalData.returnUrl = null;
+    wx.navigateBack({ fail: () => wx.switchTab({ url: "/pages/order/order" }) });
   },
 });

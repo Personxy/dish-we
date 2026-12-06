@@ -60,7 +60,7 @@
                     取消记录
                   </view>
                   <view class="btn btn-primary" wx:if="{{item.status === '处理中'}}">查看详情</view>
-                  <view class="btn btn-primary" wx:if="{{item.status === '已完成'}}">再次制作</view>
+                  <view class="btn btn-primary" wx:if="{{item.status === '已完成'}}" catchtap="reorder" data-order="{{item}}">再次制作</view>
                 </view>
               </view>
             </view>
@@ -135,10 +135,10 @@
       </scroll-view>
       <view class="detail-actions">
         <view class="btn btn-outline" wx:if="{{currentOrder.status === '待处理'}}" bindtap="cancelCurrentOrder">
-          取消日程
+          取消计划
         </view>
         <view class="btn btn-primary" wx:if="{{currentOrder.status === '已完成'}}" bindtap="reorder">
-          再次日程
+          再次制作
         </view>
       </view>
     </view>

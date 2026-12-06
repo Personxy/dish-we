@@ -1,13 +1,13 @@
 {
   "pages": [
-    "pages/index/index",
     "pages/order/order",
     "pages/cart/cart",
     "pages/myOrder/myOrder",
     "pages/dishManage/dishManage",
     "pages/dishEdit/dishEdit",
     "pages/userProfile/userProfile",
-    "pages/login/login"
+    "pages/login/login",
+    "pages/index/index"
   ],
   "window": {
     "backgroundTextStyle": "light",
@@ -21,12 +21,6 @@
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [
-      {
-        "pagePath": "pages/index/index",
-        "text": "首页",
-        "iconPath": "images/home.png",
-        "selectedIconPath": "images/home_selected.png"
-      },
       {
         "pagePath": "pages/order/order",
         "text": "菜谱",

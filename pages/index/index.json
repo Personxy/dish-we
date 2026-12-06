@@ -2,9 +2,5 @@
   "navigationBarTitleText": "静静今天吃什么",
   "navigationBarTextStyle": "white",
   "navigationBarBackgroundColor": "#007AFF",
-  "backgroundTextStyle": "light",
-  "enablePullDownRefresh": true,
-  "usingComponents": {
-    "t-button": "tdesign-miniprogram/button/button"
-  }
+  "backgroundTextStyle": "light"
 }

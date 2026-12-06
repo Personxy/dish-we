@@ -1,401 +1,294 @@
 const app = getApp();
 import { dishes, categories } from "../../utils/api";
 
+const DIFFICULTY = ["", "简单", "较简单", "中等", "较难", "困难"];
+const AVATAR = "/images/default-avatar.png";
+
+function formatDish(dish) {
+  const ingredients = Array.isArray(dish.ingredients) ? dish.ingredients.filter((item) => item?.name) : [];
+  return {
+    ...dish,
+    image: typeof dish.image === "string" ? { url: dish.image } : dish.image,
+    ingredients,
+    ingredientsText: ingredients.slice(0, 3).map((item) => item.name).join("、") + (ingredients.length > 3 ? " 等" : ""),
+    difficultyLabel: DIFFICULTY[dish.difficulty] || "",
+  };
+}
+
 Page({
   data: {
     categories: [],
-    dishes: [],
-    filteredDishes: [],
-    currentCategory: {},
+    categoryId: "",
+    searchInput: "",
     searchKeyword: "",
-    isLoading: false,
-    loadingText: "", // 添加加载文本
-    loadingTimer: null, // 添加计时器
-    pageSize: 10,
-    currentPage: 1,
-    hasMore: true,
+    filteredDishes: [],
+    isLoading: true,
+    listError: false,
+    currentPage: 0,
+    hasMore: false,
     cartCount: 0,
-
+    avatar: AVATAR,
+    hasToken: false,
+    isAdmin: false,
+    showInactive: false,
     showDishDetail: false,
     currentDish: {},
     currentDishCount: 1,
-    hasToken: false,
   },
 
-  onLoad: function () {
-    this.loadCategories();
-  },
-
-  onShow: function () {
+  onShow() {
+    const token = wx.getStorageSync("token") || "";
+    const tokenChanged = this.menuToken !== token;
+    this.menuToken = token;
+    this.syncProfile();
     this.updateCartInfo();
-    const token = wx.getStorageSync("token");
-    this.setData({ hasToken: !!token });
-  },
-
-  // 显示加载提示
-  showLoading: function (text) {
-    // 清除之前的计时器
-    if (this.data.loadingTimer) {
-      clearTimeout(this.data.loadingTimer);
+    if (token && tokenChanged) {
+      app.getUserInfo().then(() => this.syncProfile());
     }
 
-    // 设置一个300ms的延迟，如果加载很快就不显示loading
-    const timer = setTimeout(() => {
-      this.setData({
-        isLoading: true,
-        loadingText: text,
+    const change = this.menuChange;
+    this.menuChange = null;
+    if (tokenChanged || change) {
+      if (tokenChanged) this.setData({ showInactive: false, showDishDetail: false });
+      this.loadCategories();
+      this.loadDishes().then((loaded) => {
+        if (loaded && change?.action === "created") this.offerSavedDish(change.dish);
       });
-    }, 300);
-
-    this.setData({
-      loadingTimer: timer,
-    });
-  },
-
-  // 隐藏加载提示
-  hideLoading: function () {
-    // 清除计时器
-    if (this.data.loadingTimer) {
-      clearTimeout(this.data.loadingTimer);
     }
-
-    this.setData({
-      isLoading: false,
-      loadingText: "",
-      loadingTimer: null,
-    });
   },
 
-  // 加载分类数据
-  loadCategories: function () {
-    // 显示加载提示
-    this.showLoading("获取分类中...");
+  syncProfile() {
+    const hasToken = !!wx.getStorageSync("token");
+    const profile = hasToken ? wx.getStorageSync("userInfo") : null;
+    const isAdmin = profile?.role === "admin";
+    const wasShowingInactive = this.data.showInactive;
+    this.setData({ hasToken, isAdmin, avatar: profile?.avatar || AVATAR });
+    if (!isAdmin && wasShowingInactive) {
+      this.setData({ showInactive: false, showDishDetail: false, filteredDishes: [] });
+      this.loadDishes();
+    }
+  },
 
-    // 调用分类API
-    categories
-      .getCategories({
-        withDishCount: true,
-      })
-      .then((res) => {
-        if (res.success) {
-          const categoriesData = res.data || [];
+  async loadCategories() {
+    const request = categories.getCategories();
+    this.categoryRequest = request;
+    try {
+      const res = await request;
+      if (this.categoryRequest !== request) return;
+      if (!res.success) throw new Error("获取分类失败");
+      const list = res.data || [];
+      const { categoryId } = this.data;
+      const categoryRemoved = categoryId && !list.some((item) => item.id === categoryId);
+      this.setData({ categories: list });
+      if (categoryRemoved) {
+        this.setData({ categoryId: "", filteredDishes: [] });
+        this.loadDishes();
+      }
+    } catch (error) {
+      if (this.categoryRequest === request) wx.showToast({ title: "获取分类失败", icon: "none" });
+    }
+  },
 
-          // 处理分类数据，确保字段一致性
-          const processedCategories = categoriesData.map((category) => ({
-            ...category,
-            id: category._id, // 确保id字段一致
-            name: category.name,
-            description: category.description,
-          }));
-
-          // 更新全局数据
-          app.globalData.categories = processedCategories;
-
-          if (processedCategories && processedCategories.length > 0) {
-            this.setData({
-              categories: processedCategories,
-              currentCategory: processedCategories[0], // 默认选择第一个分类
-            });
-
-            // 隐藏分类加载提示
-            this.hideLoading();
-
-            // 加载菜品数据
-            this.loadDishes();
-          } else {
-            this.hideLoading();
-          }
-        } else {
-          this.hideLoading();
-          wx.showToast({
-            title: "获取分类失败",
-            icon: "none",
-          });
-        }
-      })
-      .catch((err) => {
-        console.error("获取分类失败", err);
-        this.hideLoading();
-        wx.showToast({
-          title: "获取分类失败",
-          icon: "none",
-        });
+  async loadDishes(loadMore = false) {
+    const requestId = (this.listRequestId || 0) + 1;
+    this.listRequestId = requestId;
+    const { categoryId, searchKeyword, currentPage, isAdmin, showInactive } = this.data;
+    const page = loadMore ? currentPage + 1 : 1;
+    this.setData({ isLoading: true, listError: false });
+    try {
+      const res = await dishes.getDishes({
+        page,
+        limit: 10,
+        sort: "createdAt:desc",
+        category: categoryId,
+        search: searchKeyword,
+        isAvailable: isAdmin && showInactive ? undefined : true,
       });
-  },
+      if (requestId !== this.listRequestId) return false;
+      if (!res.success) throw new Error("获取菜品失败");
 
-  // 加载菜品数据
-  loadDishes: function (isLoadMore = false) {
-    if (!isLoadMore) {
+      const list = (res.data || []).filter((dish) => dish.id).map(formatDish);
+      const pagination = res.pagination || {};
       this.setData({
-        currentPage: 1,
-        hasMore: true,
+        filteredDishes: loadMore ? this.data.filteredDishes.concat(list) : list,
+        currentPage: page,
+        hasMore: pagination.page < pagination.pages,
       });
+      return true;
+    } catch (error) {
+      if (requestId !== this.listRequestId) return false;
+      this.syncProfile();
+      if (requestId !== this.listRequestId) return false;
+      this.setData({ listError: true });
+      return false;
+    } finally {
+      if (requestId === this.listRequestId) this.setData({ isLoading: false });
+    }
+  },
 
-      // 显示加载提示
-      this.showLoading("获取菜品中...");
+  retryDishes() {
+    this.loadCategories();
+    this.loadDishes();
+  },
+
+  selectCategory(e) {
+    const categoryId = e.currentTarget.dataset.id;
+    if (categoryId === this.data.categoryId && !this.data.searchKeyword) return;
+    this.setData({ categoryId, searchInput: "", searchKeyword: "", filteredDishes: [] });
+    this.loadDishes();
+  },
+
+  onSearchInput(e) {
+    this.setData({ searchInput: e.detail.value });
+  },
+
+  onSearch() {
+    this.setData({ categoryId: "", searchKeyword: this.data.searchInput.trim(), filteredDishes: [] });
+    this.loadDishes();
+  },
+
+  clearSearch() {
+    this.setData({ searchInput: "" });
+    if (this.data.searchKeyword) this.onSearch();
+  },
+
+  loadMoreDishes() {
+    if (this.data.hasMore && !this.data.isLoading && !this.data.listError) this.loadDishes(true);
+  },
+
+  openProfile() {
+    if (this.data.hasToken) {
+      wx.navigateTo({ url: "/pages/userProfile/userProfile" });
     } else {
-      // 加载更多时显示不同的提示
-      this.showLoading("加载更多菜品...");
+      wx.navigateTo({ url: "/pages/login/login?returnUrl=%2Fpages%2Forder%2Forder" });
     }
+  },
 
-    // 构建查询参数
-    const params = {
-      page: this.data.currentPage,
-      limit: this.data.pageSize,
-      sort: "createdAt:desc",
-    };
+  openCategoryManager() {
+    if (!this.data.isAdmin) return;
+    wx.navigateTo({
+      url: "/pages/dishManage/dishManage",
+      events: { categoriesChanged: () => { this.menuChange = { action: "categories" }; } },
+    });
+  },
 
-    // 如果有分类筛选
-    if (this.data.currentCategory && this.data.currentCategory.id) {
-      params.category = this.data.currentCategory.id;
-    }
-
-    // 如果有搜索关键词
-    if (this.data.searchKeyword) {
-      params.search = this.data.searchKeyword;
-    }
-
-    // 只获取可用菜品
-    params.isAvailable = true;
-
-    // 调用菜品API
-    dishes
-      .getDishes(params)
-      .then((res) => {
-        if (res.success) {
-          res.data.forEach((dish) => {
-            if (dish.ingredients && dish.ingredients.length > 0) {
-              const ingredientNames = dish.ingredients.slice(0, 3).map((ing) => ing.name);
-              dish.ingredientsText = ingredientNames.join("、") + (dish.ingredients.length > 3 ? " 等" : "");
-            } else {
-              dish.ingredientsText = "";
-            }
-          });
-          const dishesData = res.data || [];
-          const pagination = res.pagination || {};
-
-          // 处理菜品数据，确保字段一致性
-          const processedDishes = dishesData.map((dish) => ({
-            ...dish,
-            id: dish._id, // 确保id字段一致
-            categoryId: dish.category._id, // 确保categoryId字段一致
-            image: dish.image, // 图片URL
-
-            name: dish.name,
-            description: dish.description,
-          }));
-
-          // 更新全局数据
-          if (!isLoadMore) {
-            app.globalData.dishes = processedDishes;
-          }
-
-          // 判断是否还有更多数据
-          const hasMore = pagination.page < pagination.pages;
-
-          this.setData({
-            dishes: processedDishes,
-            filteredDishes: isLoadMore ? [...this.data.filteredDishes, ...processedDishes] : processedDishes,
-            hasMore: hasMore,
-          });
-
-          // 隐藏加载提示
-          this.hideLoading();
+  showAdminActions() {
+    if (!this.data.isAdmin) return;
+    wx.showActionSheet({
+      itemList: ["管理分类", this.data.showInactive ? "隐藏停用菜品" : "显示停用菜品"],
+      success: ({ tapIndex }) => {
+        if (tapIndex === 0) {
+          this.openCategoryManager();
         } else {
-          this.hideLoading();
-          wx.showToast({
-            title: "获取菜品失败",
-            icon: "none",
-          });
+          this.setData({ showInactive: !this.data.showInactive, filteredDishes: [] });
+          this.loadDishes();
         }
-      })
-      .catch((err) => {
-        console.error("获取菜品失败", err);
-        this.hideLoading();
-        wx.showToast({
-          title: "获取菜品失败",
-          icon: "none",
-        });
-      });
-  },
-
-  // 选择分类
-  selectCategory: function (e) {
-    const category = e.currentTarget.dataset.category;
-    this.setData({
-      currentCategory: category,
-      searchKeyword: "",
-    });
-    this.loadDishes();
-  },
-
-  // 搜索输入
-  onSearchInput: function (e) {
-    this.setData({
-      searchKeyword: e.detail.value,
+      },
     });
   },
 
-  // 搜索
-  onSearch: function () {
-    this.loadDishes();
-  },
-
-  // 清除搜索
-  clearSearch: function () {
-    this.setData({
-      searchKeyword: "",
-    });
-    this.loadDishes();
-  },
-
-  // 加载更多
-  loadMoreDishes: function () {
-    if (this.data.hasMore && !this.data.isLoading) {
-      this.setData({
-        currentPage: this.data.currentPage + 1,
-        isLoading: true,
-      });
-      this.loadDishes(true);
-    }
-  },
-
-  // 显示菜品详情
-  showDishDetail: function (e) {
-    const dish = e.currentTarget.dataset.dish;
-
-    // 检查购物车中是否已有该菜品
-    let count = 1;
-    const cartItems = app.globalData.cartItems;
-    const existItem = cartItems.find((item) => item.id === dish.id);
-    if (existItem) {
-      count = existItem.count;
-    }
-
-    this.setData({
-      currentDish: dish,
-      currentDishCount: count,
-      showDishDetail: true,
-    });
-  },
-
-  // 关闭菜品详情
-  closeDishDetail: function () {
-    this.setData({
-      showDishDetail: false,
-    });
-  },
-
-  // 增加当前菜品数量
-  increaseDishCount: function () {
-    this.setData({
-      currentDishCount: this.data.currentDishCount + 1,
-    });
-  },
-
-  // 减少当前菜品数量
-  decreaseDishCount: function () {
-    if (this.data.currentDishCount > 0) {
-      this.setData({
-        currentDishCount: this.data.currentDishCount - 1,
-      });
-    }
-  },
-
-  // 确认添加到购物车
-  confirmAddToCart: function () {
-    const { currentDish, currentDishCount } = this.data;
-    if (currentDishCount <= 0) {
-      wx.showToast({
-        title: "请至少选择1份",
-        icon: "none",
+  addDish() {
+    if (!this.data.isAdmin) return;
+    if (!this.data.categories.length) {
+      wx.showModal({
+        title: "先新建分类",
+        content: "菜品需要归入一个分类。",
+        confirmText: "管理分类",
+        success: ({ confirm }) => { if (confirm) this.openCategoryManager(); },
       });
       return;
     }
+    this.openDishEditor();
+  },
 
-    // 更新购物车
-    let cartItems = app.globalData.cartItems;
-    const index = cartItems.findIndex((item) => item.id === currentDish.id);
+  editDish() {
+    if (this.data.isAdmin && this.data.currentDish.id) this.openDishEditor(this.data.currentDish);
+  },
 
-    if (index > -1) {
-      // 已有该菜品，更新数量
-      cartItems[index].count = currentDishCount;
-    } else {
-      // 添加新菜品
-      cartItems.push({
-        ...currentDish,
-        count: currentDishCount,
-      });
-    }
-
-    // 如果数量为0则从购物车移除
-    if (currentDishCount === 0) {
-      cartItems = cartItems.filter((item) => item.id !== currentDish.id);
-    }
-
-    app.setCartItems(cartItems);
-
-    // 更新购物车信息
-    this.updateCartInfo();
-
-    // 关闭弹窗
-    this.closeDishDetail();
-
-    wx.showToast({
-      title: currentDishCount > 0 ? "已加入菜单" : "已从菜单移除",
-      icon: "success",
+  openDishEditor(dish) {
+    const query = dish
+      ? "?id=" + encodeURIComponent(dish.id)
+      : "?categoryId=" + encodeURIComponent(this.data.categoryId);
+    wx.navigateTo({
+      url: "/pages/dishEdit/dishEdit" + query,
+      events: {
+        dishChanged: (change) => {
+          this.menuChange = change;
+          this.closeDishDetail();
+        },
+      },
+      success: ({ eventChannel }) => {
+        if (dish) eventChannel.emit("dishToEdit", dish);
+      },
     });
   },
 
-  // 直接添加到购物车（不弹窗）
-  addToCart: function (e) {
+  offerSavedDish(dish) {
+    if (this.data.filteredDishes.some((item) => dish.id ? item.id === dish.id : item.name === dish.name)) return;
+    wx.showModal({
+      title: "菜品已添加",
+      content: "新菜品不在当前列表中。",
+      cancelText: "留在列表",
+      confirmText: "查看新菜",
+      success: ({ confirm }) => {
+        if (confirm) {
+          this.setData({ searchInput: dish.name });
+          this.onSearch();
+        }
+      },
+    });
+  },
+
+  showDishDetail(e) {
     const dish = e.currentTarget.dataset.dish;
+    const selected = app.getCartItems().find((item) => item.id === dish.id);
+    this.setData({ currentDish: dish, currentDishCount: Number(selected?.count) || 1, showDishDetail: true });
+  },
+
+  closeDishDetail() {
+    this.setData({ showDishDetail: false });
+  },
+
+  increaseDishCount() {
+    this.setData({ currentDishCount: this.data.currentDishCount + 1 });
+  },
+
+  decreaseDishCount() {
+    if (this.data.currentDishCount > 1) this.setData({ currentDishCount: this.data.currentDishCount - 1 });
+  },
+
+  confirmAddToCart() {
+    const { currentDish, currentDishCount } = this.data;
+    if (currentDish.isAvailable === false || !currentDish.id || currentDishCount < 1) return;
+    const cartItems = app.getCartItems().slice();
+    const index = cartItems.findIndex((item) => item.id === currentDish.id);
+    const item = { ...currentDish, count: currentDishCount };
+    if (index === -1) cartItems.push(item);
+    else cartItems[index] = item;
+    app.setCartItems(cartItems);
+    this.updateCartInfo();
+    this.closeDishDetail();
+    wx.showToast({ title: "已加入计划", icon: "success" });
+  },
+
+  addToCart(e) {
+    const dish = e.currentTarget.dataset.dish;
+    if (dish.isAvailable === false) return;
     app.addToCart(dish);
     this.updateCartInfo();
-
-    wx.showToast({
-      title: "已加入菜单",
-      icon: "success",
-    });
+    wx.showToast({ title: "已加入计划", icon: "success" });
   },
 
-  // 更新购物车信息（数量和总价）
-  updateCartInfo: function () {
-    this.setData({
-      cartCount: app.getCartCount(),
-    });
+  updateCartInfo() {
+    this.setData({ cartCount: app.getCartItems().length });
   },
 
-  // 去结算
-  checkout: function () {
-    if (this.data.cartCount > 0) {
-      wx.navigateTo({
-        url: "/pages/cart/cart",
-      });
-    } else {
-      wx.showToast({
-        title: "菜单为空",
-        icon: "none",
-      });
-    }
+  navigateToCart() {
+    wx.navigateTo({ url: "/pages/cart/cart" });
   },
 
-  // 前往购物车页面
-  navigateToCart: function () {
-    wx.navigateTo({
-      url: "/pages/cart/cart",
-    });
-  },
-
-  goToLogin: function () {
-    wx.navigateTo({ url: "/pages/login/login?returnUrl=" + encodeURIComponent("/pages/order/order") });
-  },
-  // 预览图片
-  previewImage: function (e) {
+  previewImage(e) {
     const url = e.currentTarget.dataset.url;
-    wx.previewImage({
-      current: url, // 当前显示图片的链接
-      urls: [url], // 需要预览的图片链接列表
-    });
+    if (url) wx.previewImage({ current: url, urls: [url] });
   },
 });

@@ -59,16 +59,6 @@ const dishesApi = {
   deleteDish: (id) => {
     return request(`/api/dishes/${id}`, "DELETE");
   },
-  //推荐菜品
-  getRecommendedDishes: () => {
-    return request("/api/dishes/popular", "GET", {}, false).then((res) => {
-      if (res?.success && Array.isArray(res.data)) {
-        const data = res.data.map(normalizeDish);
-        return { ...res, data };
-      }
-      return res;
-    });
-  },
 };
 
 export default dishesApi;

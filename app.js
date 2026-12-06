@@ -4,12 +4,9 @@ App({
   globalData: {
     userInfo: null,
     cartItems: [],
-    categories: [], // 菜品分类
-    dishes: [], // 所有菜品
     token: null, // 用户登录令牌
     openid: null, // 用户openid
     isNewUser: false, // 是否是新用户
-    userInfoReadyCallback: null, // 添加回调函数属性
     loginSuccessCallback: null, // 添加登录成功回调函数
     returnUrl: null,
   },
@@ -100,20 +97,15 @@ App({
 
   // 获取用户信息
   getUserInfo: function () {
-    // 使用 api 封装的方法
-    user
+    const token = wx.getStorageSync("token");
+    if (!token) return Promise.resolve();
+
+    return user
       .getProfile()
       .then((res) => {
-        if (res.success) {
+        if (res.success && wx.getStorageSync("token") === token) {
           this.globalData.userInfo = res.data;
-
-          // 缓存用户信息
           wx.setStorageSync("userInfo", res.data);
-
-          // 如果有回调函数，则执行回调
-          if (this.globalData.userInfoReadyCallback) {
-            this.globalData.userInfoReadyCallback(res.data);
-          }
         }
       })
       .catch((err) => {
@@ -128,7 +120,7 @@ App({
     }
     const pages = getCurrentPages();
     const current = pages[pages.length - 1] || {};
-    const route = targetRoute || (current.route ? "/" + current.route : "/pages/index/index");
+    const route = targetRoute || (current.route ? "/" + current.route : "/pages/order/order");
     return new Promise((resolve) => {
       wx.showModal({
         title: "提示",

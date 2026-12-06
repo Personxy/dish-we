@@ -1,95 +1,107 @@
 <view class="order-container">
-  <!-- 搜索栏 -->
-  <view class="search-bar">
-    <view class="search-input-wrap">
-      <input class="search-input" type="text" placeholder="搜索菜品" confirm-type="search" bindinput="onSearchInput" bindconfirm="onSearch" value="{{searchKeyword}}" />
-      <image class="search-icon" src="/images/search.png" mode="aspectFit"></image>
+  <view class="menu-toolbar">
+    <button class="profile-button icon-button" aria-label="{{hasToken ? '个人资料' : '登录'}}" bindtap="openProfile">
+      <image class="profile-avatar" src="{{avatar}}" mode="aspectFill" />
+    </button>
+    <view class="search-bar">
+      <t-icon name="search" size="36rpx" />
+      <input type="text" placeholder="搜索菜品" confirm-type="search" bindinput="onSearchInput" bindconfirm="onSearch" value="{{searchInput}}" />
+      <button wx:if="{{searchInput}}" class="clear-search icon-button" aria-label="清除搜索" bindtap="clearSearch">
+        <t-icon name="close" size="28rpx" />
+      </button>
     </view>
-    <view wx:if="{{searchKeyword}}" class="search-clear" bindtap="clearSearch">清除</view>
+    <button wx:if="{{isAdmin}}" class="add-dish" aria-label="新增菜品" bindtap="addDish">
+      <t-icon name="add" size="30rpx" />
+      <text>新增</text>
+    </button>
+    <button wx:if="{{isAdmin}}" class="more-button icon-button" aria-label="菜谱管理选项" bindtap="showAdminActions">
+      <t-icon name="ellipsis" size="38rpx" />
+    </button>
   </view>
-  <!-- 全局加载提示 -->
-  <view class="global-loading" wx:if="{{isLoading}}">
-    <view class="loading-spinner"></view>
-    <text class="loading-text">{{loadingText || '加载中...'}}</text>
-  </view>
-  <!-- 分类和菜品展示区域 -->
-  <view class="content-area" wx:if="{{!isLoading || filteredDishes.length > 0}}">
-    <!-- 左侧分类 -->
-    <scroll-view class="category-list" scroll-y="true">
-      <view class="category-item {{currentCategory.id === item.id ? 'category-active' : ''}}" wx:for="{{categories}}" wx:key="id" bindtap="selectCategory" data-category="{{item}}">
+
+  <view class="content-area">
+    <scroll-view class="category-list" scroll-y aria-label="菜品分类">
+      <button class="category-item {{categoryId === '' ? 'category-active' : ''}}" bindtap="selectCategory" data-id="">
+        <text>全部</text>
+      </button>
+      <button class="category-item {{categoryId === item.id ? 'category-active' : ''}}" wx:for="{{categories}}" wx:key="id" bindtap="selectCategory" data-id="{{item.id}}">
         <text>{{item.name}}</text>
-      </view>
+      </button>
     </scroll-view>
-    <!-- 右侧菜品列表 -->
-    <scroll-view class="dish-list" scroll-y="true" bindscrolltolower="loadMoreDishes">
-      <view wx:if="{{filteredDishes.length > 0}}">
-        <view class="dish-grid">
-          <view class="dish-item" wx:for="{{filteredDishes}}" wx:key="id" bindtap="showDishDetail" data-dish="{{item}}">
-            <image class="dish-image" src="{{item.image.url}}" mode="aspectFill" catchtap="previewImage" data-url="{{item.image.url}}"></image>
+    <scroll-view class="dish-list" scroll-y bindscrolltolower="loadMoreDishes">
+      <view class="dish-grid" wx:if="{{filteredDishes.length}}">
+        <view class="dish-item" wx:for="{{filteredDishes}}" wx:key="id">
+          <button class="dish-main" bindtap="showDishDetail" data-dish="{{item}}">
+            <image wx:if="{{item.image.url}}" class="dish-image" src="{{item.image.url}}" mode="aspectFill" />
+            <view wx:else class="dish-image image-placeholder"><t-icon name="image" size="42rpx" /></view>
             <view class="dish-info">
-              <text class="dish-name text-ellipsis">{{item.name}}</text>
-              <text class="dish-ingredients">食材：{{item.ingredientsText || '暂无'}}</text>
-              <text class="dish-order-count">已点 {{item.orderCount || 0}} 次</text>
+              <text class="dish-name">{{item.name}}</text>
+              <text class="dish-meta">食材：{{item.ingredientsText || '暂无'}}</text>
+              <view class="dish-stats">
+                <text>已点 {{item.orderCount || 0}} 次</text>
+                <text wx:if="{{item.isAvailable === false}}"> · 已停用</text>
+              </view>
             </view>
-            <view class="dish-action" catchtap="addToCart" data-dish="{{item}}">
-              <t-icon name="add-circle-filled" size="40rpx" class="add-icon" style="color: var(--primary-color);"></t-icon>
-            </view>
-          </view>
-        </view>
-        <!-- 加载更多提示 -->
-        <view class="loading-more" wx:if="{{isLoading && filteredDishes.length > 0}}">
-          <view class="loading-spinner small"></view>
-          <text>{{loadingText || '加载中...'}}</text>
+          </button>
+          <button wx:if="{{item.isAvailable !== false}}" class="dish-add icon-button" aria-label="将{{item.name}}加入计划" catchtap="addToCart" data-dish="{{item}}">
+            <t-icon name="add-circle-filled" size="40rpx" />
+          </button>
         </view>
       </view>
-      <!-- 空状态：未登录时显示去登录按钮，否则显示暂无菜品 -->
-      <block wx:else>
-        <view class="empty-state" wx:if="{{!hasToken}}">
-          <image class="empty-icon" src="/images/empty.png" mode="aspectFit"></image>
-          <t-button theme="primary" size="medium" class="go-login-btn" bindtap="goToLogin">
-            去登录
-          </t-button>
-        </view>
-        <view class="empty-state" wx:else>
-          <image class="empty-icon" src="/images/empty.png" mode="aspectFit"></image>
-          <text>暂无菜品</text>
-        </view>
-      </block>
+      <view class="list-state" wx:if="{{isLoading}}">加载中…</view>
+      <view class="list-state" wx:elif="{{listError}}">
+        <button class="text-button" bindtap="retryDishes">获取菜品失败，点此重试</button>
+      </view>
+      <view class="list-state" wx:elif="{{!filteredDishes.length}}">
+        <text>{{searchKeyword ? '没有找到相关菜品' : (categoryId ? '这个分类还没有菜' : '暂无菜品')}}</text>
+        <button wx:if="{{!hasToken}}" class="text-button" bindtap="openProfile">去登录</button>
+      </view>
     </scroll-view>
   </view>
-  <!-- 底部结算栏 -->
-  <view class="cart-bar">
-    <view class="cart-info">
-      <view class="cart-icon-wrap" bindtap="navigateToCart">
-        <image class="cart-icon" src="/images/menu.png" mode="aspectFit"></image>
-        <view class="cart-badge" wx:if="{{cartCount > 0}}">{{cartCount}}</view>
-      </view>
+
+  <view class="plan-bar">
+    <view class="plan-summary">
+      <image class="plan-icon" src="/images/menu.png" mode="aspectFit" />
+      <text>已选 {{cartCount}} 道</text>
     </view>
-    <view class="checkout-btn {{cartCount > 0 ? 'btn-active' : ''}}" bindtap="checkout">
-      去制作 ({{cartCount}})
-    </view>
+    <button class="plan-button {{cartCount > 0 ? 'plan-button-active' : ''}}" bindtap="navigateToCart">查看计划</button>
   </view>
-  <!-- 菜品详情弹窗 -->
+
   <view class="dish-detail-modal" wx:if="{{showDishDetail}}">
     <view class="dish-detail-content">
-      <view class="dish-detail-close" bindtap="closeDishDetail">×</view>
-      <image class="dish-detail-image" src="{{currentDish.image.url}}" mode="aspectFill" bindtap="previewImage" data-url="{{currentDish.image.url}}"></image>
-      <view class="dish-detail-info">
-        <view class="dish-detail-name">{{currentDish.name}}</view>
-        <view class="dish-detail-desc">{{currentDish.description}}</view>
-        <view class="dish-detail-action">
-          <view class="counter">
-            <view class="counter-btn minus {{currentDishCount > 0 ? 'active' : ''}}" catchtap="decreaseDishCount">
-              -
-            </view>
-            <view class="counter-number">{{currentDishCount}}</view>
-            <view class="counter-btn plus" catchtap="increaseDishCount">+</view>
+      <button class="dish-detail-close icon-button" aria-label="关闭详情" bindtap="closeDishDetail">
+        <t-icon name="close" size="36rpx" />
+      </button>
+      <view class="dish-detail-scroll">
+        <image wx:if="{{currentDish.image.url}}" class="dish-detail-image" src="{{currentDish.image.url}}" mode="aspectFill" bindtap="previewImage" data-url="{{currentDish.image.url}}" />
+        <view class="dish-detail-info {{currentDish.image.url ? '' : 'dish-detail-without-photo'}}">
+          <view class="dish-detail-heading">
+            <text class="dish-detail-name">{{currentDish.name}}</text>
+            <button wx:if="{{isAdmin}}" class="text-button edit-dish-button" bindtap="editDish">编辑菜品</button>
           </view>
-          <t-button theme="primary" size="large" class="add-to-cart-btn" bindtap="confirmAddToCart">
-            加入菜单
-          </t-button>
+          <text class="dish-detail-description" wx:if="{{currentDish.description}}">{{currentDish.description}}</text>
+          <text class="dish-detail-description" wx:if="{{currentDish.difficultyLabel}}">难度 · {{currentDish.difficultyLabel}}</text>
+          <text class="section-title ingredients-heading">食材</text>
+          <view class="ingredient-row" wx:for="{{currentDish.ingredients}}" wx:key="index">
+            <text>{{item.name}}</text>
+            <text class="ingredient-amount">{{item.unit === '适量' ? '适量' : ((item.amount != null ? item.amount : '') + (item.unit || ''))}}</text>
+          </view>
+          <text class="dish-detail-description" wx:if="{{!currentDish.ingredients.length}}">暂未填写食材</text>
         </view>
       </view>
+      <view class="dish-detail-action" wx:if="{{currentDish.isAvailable !== false}}">
+        <view class="counter" aria-label="份数">
+          <button class="counter-button" disabled="{{currentDishCount <= 1}}" aria-label="减少一份" bindtap="decreaseDishCount">
+            <t-icon name="minus" size="32rpx" />
+          </button>
+          <text>{{currentDishCount}}</text>
+          <button class="counter-button" aria-label="增加一份" bindtap="increaseDishCount">
+            <t-icon name="add" size="32rpx" />
+          </button>
+        </view>
+        <button class="confirm-dish" hover-class="confirm-dish-pressed" bindtap="confirmAddToCart">加入计划</button>
+      </view>
+      <view class="dish-detail-action unavailable-note" wx:else>该菜品已停用</view>
     </view>
   </view>
 </view>
