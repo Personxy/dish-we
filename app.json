@@ -10,15 +10,16 @@
     "pages/index/index"
   ],
   "window": {
-    "backgroundTextStyle": "light",
-    "navigationBarBackgroundColor": "#007AFF",
+    "backgroundColor": "#f7f4ee",
+    "backgroundTextStyle": "dark",
+    "navigationBarBackgroundColor": "#fffdf9",
     "navigationBarTitleText": "静静今天吃什么",
-    "navigationBarTextStyle": "white"
+    "navigationBarTextStyle": "black"
   },
   "tabBar": {
-    "color": "#8a8a8a",
-    "selectedColor": "#007AFF",
-    "backgroundColor": "#ffffff",
+    "color": "#655e54",
+    "selectedColor": "#4c6043",
+    "backgroundColor": "#fffdf9",
     "borderStyle": "black",
     "list": [
       {

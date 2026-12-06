@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "菜谱",
-  "navigationBarTextStyle": "white",
-  "navigationBarBackgroundColor": "#007AFF",
-  "backgroundTextStyle": "light",
   "enablePullDownRefresh": false,
   "usingComponents": {
     "t-icon": "tdesign-miniprogram/icon/icon"

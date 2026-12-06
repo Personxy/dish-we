@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "我的计划",
-  "navigationBarTextStyle": "white",
-  "navigationBarBackgroundColor": "#007AFF",
-  "backgroundTextStyle": "light",
   "enablePullDownRefresh": false,
   "usingComponents": {
     "t-button": "tdesign-miniprogram/button/button",

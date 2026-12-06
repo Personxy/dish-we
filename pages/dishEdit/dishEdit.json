@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "编辑菜品",
-  "navigationBarTextStyle": "white",
-  "navigationBarBackgroundColor": "#007AFF",
-  "backgroundTextStyle": "light",
   "usingComponents": {
     "cooking-info": "./components/cooking-info/cooking-info",
     "t-icon": "tdesign-miniprogram/icon/icon"

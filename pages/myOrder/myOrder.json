@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "我的烹饪记录",
-  "navigationBarTextStyle": "white",
-  "navigationBarBackgroundColor": "#007AFF",
-  "backgroundTextStyle": "light",
   "enablePullDownRefresh": true,
   "usingComponents": {
     "t-button": "tdesign-miniprogram/button/button"

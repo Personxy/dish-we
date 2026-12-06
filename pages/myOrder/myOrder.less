@@ -3,11 +3,11 @@
 @gray-4: var(--gray-4);
 @gray-5: var(--gray-5);
 @gray-6: var(--gray-6);
-@border-color: #f0f0f0;
-@bg-color: #f8f8f8;
-@status-pending: #ff9800;
+@border-color: var(--line-color);
+@bg-color: var(--page-color);
+@status-pending: #895619;
 @status-processing: @primary-color;
-@status-completed: #52c41a;
+@status-completed: #416b50;
 @delete-btn-color: #ff4d4f;
 
 // 混合
@@ -43,7 +43,7 @@
 // 搜索栏
 .search-bar {
   padding: 20rpx;
-  background-color: #fff;
+  background-color: var(--surface-color);
   display: flex;
   align-items: center;
   position: relative;
@@ -53,7 +53,7 @@
   .search-input-wrap {
     flex: 1;
     height: 72rpx;
-    background-color: #f5f5f5;
+    background-color: var(--surface-muted-color);
     border-radius: 36rpx;
     padding: 0 30rpx;
     position: relative;
@@ -85,7 +85,7 @@
 // 过滤标签
 .filter-tabs {
   display: flex;
-  background-color: #fff;
+  background-color: var(--surface-color);
   padding: 0 20rpx;
   border-bottom: 1rpx solid @border-color;
 
@@ -136,7 +136,7 @@
         z-index: 2;
 
         .order-content {
-          background-color: #fff;
+          background-color: var(--surface-color);
           padding: 30rpx;
           border-radius: 12rpx;
           box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.05);
@@ -182,8 +182,8 @@
 
           .order-items {
             padding: 20rpx 0;
-            border-top: 1rpx solid #f5f5f5;
-            border-bottom: 1rpx solid #f5f5f5;
+            border-top: 1rpx solid var(--line-color);
+            border-bottom: 1rpx solid var(--line-color);
             margin-bottom: 20rpx;
 
             .order-item-summary {
@@ -269,7 +269,7 @@
     height: 90%;
     min-width: calc(750rpx - 40rpx);
     min-height: calc(100vh - 80rpx);
-    background-color: #fff;
+    background-color: var(--surface-color);
     border-radius: 16px;
     overflow: hidden;
     .flex-column();
@@ -299,7 +299,7 @@
       padding: 30rpx;
       width: calc(100% - 60rpx);
       .detail-info {
-        background-color: #f9f9f9;
+        background-color: var(--page-color);
         border-radius: 12rpx;
         padding: 20rpx;
         margin-bottom: 30rpx;
@@ -336,7 +336,7 @@
         margin-bottom: 30rpx;
 
         .detail-item-list {
-          background-color: #f9f9f9;
+          background-color: var(--page-color);
           border-radius: 12rpx;
           padding: 10rpx;
 
@@ -404,7 +404,7 @@
   align-items: center;
   justify-content: center;
   z-index: 100;
-  background-color: rgba(255, 255, 255, 0.9);
+  background-color: var(--surface-color);
   padding: 30rpx;
   border-radius: 10rpx;
   box-shadow: 0 0 10rpx rgba(0, 0, 0, 0.1);
@@ -412,7 +412,7 @@
   .loading-spinner {
     width: 60rpx;
     height: 60rpx;
-    border: 6rpx solid #f3f3f3;
+    border: 6rpx solid var(--line-color);
     border-top: 6rpx solid @primary-color;
     border-radius: 50%;
     animation: spin 1s linear infinite;
@@ -421,7 +421,7 @@
 
   .loading-text {
     font-size: 28rpx;
-    color: #666;
+    color: var(--gray-5);
   }
 }
 
@@ -429,14 +429,14 @@
 .load-more {
   .flex-center();
   padding: 20rpx 0;
-  color: #666;
+  color: var(--gray-5);
   font-size: 28rpx;
 }
 
 .no-more {
   .flex-center();
   padding: 20rpx 0;
-  color: #999;
+  color: var(--gray-4);
   font-size: 24rpx;
 }
 

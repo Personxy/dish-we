@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "管理分类",
-  "navigationBarTextStyle": "white",
-  "navigationBarBackgroundColor": "#007AFF",
-  "backgroundTextStyle": "light",
   "disableScroll": true,
   "enablePullDownRefresh": false,
   "usingComponents": {

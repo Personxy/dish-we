@@ -1,12 +1,12 @@
 .cart-container {
   min-height: 100vh;
-  background-color: #f8f8f8;
+  background-color: var(--page-color);
   padding-bottom: 120rpx;
 }
 
 /* 购物车列表 */
 .cart-list {
-  background-color: #fff;
+  background-color: var(--surface-color);
   margin-bottom: 20rpx;
   padding: 0 30rpx;
 }
@@ -16,7 +16,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 30rpx 0;
-  border-bottom: 1rpx solid #f0f0f0;
+  border-bottom: 1rpx solid var(--line-color);
 }
 
 .cart-title {
@@ -38,7 +38,7 @@
   display: flex;
   align-items: center;
   padding: 20rpx 0;
-  border-bottom: 1rpx solid #f5f5f5;
+  border-bottom: 1rpx solid var(--line-color);
 }
 
 .cart-item:last-child {
@@ -72,12 +72,12 @@
   width: 60rpx;
   height: 60rpx;
   border-radius: 30rpx;
-  background-color: #f5f5f5;
+  background-color: var(--surface-muted-color);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 36rpx;
-  color: #999;
+  color: var(--gray-4);
 }
 
 .counter-btn.active {
@@ -141,7 +141,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 20rpx 0;
-  border-bottom: 1rpx solid #f0f0f0;
+  border-bottom: 1rpx solid var(--line-color);
   font-size: 30rpx;
 }
 
@@ -152,6 +152,8 @@
 
 .remark-input-wrap {
   position: relative;
+  background-color: var(--surface-color);
+  border-radius: 8rpx;
 }
 
 .remark-input {
@@ -160,7 +162,7 @@
   box-sizing: border-box;
   padding: 20rpx;
   font-size: 28rpx;
-  border: 1rpx solid #f0f0f0;
+  border: 1rpx solid var(--line-color);
   border-radius: 8rpx;
 }
 
@@ -179,13 +181,13 @@
   left: 0;
   width: 100%;
   height: 100rpx;
-  background-color: #fff;
+  background-color: var(--surface-color);
   display: flex;
   justify-content: flex-end;
   align-items: center;
   padding: 0 30rpx;
   box-sizing: border-box;
-  border-top: 1rpx solid #f0f0f0;
+  border-top: 1rpx solid var(--line-color);
   z-index: 10;
 }
 

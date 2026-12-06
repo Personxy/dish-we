@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: center;
   height: 100vh;
-  background-color: #f8f8f8;
+  background-color: var(--page-color);
   padding: 0 30rpx;
 }
 
@@ -21,12 +21,12 @@
   font-size: 36rpx;
   font-weight: bold;
   margin-bottom: 20rpx;
-  color: #333;
+  color: var(--text-color);
 }
 
 .subtitle {
   font-size: 28rpx;
-  color: #666;
+  color: var(--gray-5);
   margin-bottom: 80rpx;
 }
 
@@ -34,8 +34,6 @@
   width: 80%;
   height: 88rpx;
   line-height: 88rpx;
-  background-color: #07c160;
-  color: #fff;
   border-radius: 44rpx;
   font-size: 32rpx;
   margin-top: 60rpx;
