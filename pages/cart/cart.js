@@ -4,6 +4,7 @@ import api from "../../utils/api"; // 引入API模块
 Page({
   data: {
     cartItems: [], // 购物车商品
+    cartCount: 0,
 
     remark: "", // 备注
     remarkLength: 0, // 备注长度
@@ -28,6 +29,7 @@ Page({
     const cartItems = app.getCartItems();
     this.setData({
       cartItems,
+      cartCount: app.getCartCount(),
     });
   },
 
@@ -41,9 +43,7 @@ Page({
       cartItems[index].count = Number(cartItems[index].count || 0) + 1;
       app.setCartItems(cartItems);
 
-      this.setData({
-        cartItems,
-      });
+      this.getCartItems();
     }
   },
 
@@ -67,18 +67,14 @@ Page({
               cartItems.splice(index, 1);
               app.setCartItems(cartItems);
 
-              this.setData({
-                cartItems,
-              });
+              this.getCartItems();
             }
           },
         });
         return;
       }
 
-      this.setData({
-        cartItems,
-      });
+      this.getCartItems();
     }
   },
 
@@ -91,11 +87,7 @@ Page({
         if (res.confirm) {
           app.clearCart();
 
-          this.setData({
-            cartItems: [],
-          });
-
-          // 重新计算价格
+          this.getCartItems();
         }
       },
     });
@@ -222,10 +214,8 @@ Page({
         if (res.success) {
           app.clearCart();
 
-          this.setData({
-            isSubmitting: false,
-            cartItems: [],
-          });
+          this.getCartItems();
+          this.setData({ isSubmitting: false });
 
           wx.switchTab({
             url: "/pages/myOrder/myOrder",

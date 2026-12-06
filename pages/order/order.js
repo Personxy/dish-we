@@ -3,6 +3,7 @@ import { dishes, categories } from "../../utils/api";
 
 const DIFFICULTY = ["", "简单", "较简单", "中等", "较难", "困难"];
 const AVATAR = "/images/default-avatar.png";
+const PLAN_FLIGHT_DURATION = 480;
 
 function formatDish(dish) {
   const ingredients = Array.isArray(dish.ingredients) ? dish.ingredients.filter((item) => item?.name) : [];
@@ -27,6 +28,7 @@ Page({
     currentPage: 0,
     hasMore: false,
     cartCount: 0,
+    planFlights: [],
     avatar: AVATAR,
     hasToken: false,
     isAdmin: false,
@@ -37,6 +39,7 @@ Page({
   },
 
   onShow() {
+    this.planFlightSession = {};
     const token = wx.getStorageSync("token") || "";
     const tokenChanged = this.menuToken !== token;
     this.menuToken = token;
@@ -55,6 +58,15 @@ Page({
         if (loaded && change?.action === "created") this.offerSavedDish(change.dish);
       });
     }
+  },
+
+  onHide() {
+    this.planFlightSession = null;
+    if (this.data.planFlights.length) this.setData({ planFlights: [] });
+  },
+
+  onUnload() {
+    this.planFlightSession = null;
   },
 
   syncProfile() {
@@ -276,11 +288,47 @@ Page({
     if (dish.isAvailable === false) return;
     app.addToCart(dish);
     this.updateCartInfo();
-    wx.showToast({ title: "已加入计划", icon: "success" });
+    this.animateAddToPlan(e.currentTarget.id);
+  },
+
+  animateAddToPlan(buttonId) {
+    const session = this.planFlightSession;
+    if (!buttonId || !session) return;
+
+    const query = wx.createSelectorQuery();
+    query.select("#" + buttonId).boundingClientRect();
+    query.select("#plan-flight-target").boundingClientRect();
+    query.exec(([from, to]) => {
+      if (this.planFlightSession !== session || !from?.width || !to?.width) return;
+
+      const x = from.left + from.width / 2;
+      const y = from.top + from.height / 2;
+      const dx = to.left + to.width / 2 - x;
+      const dy = to.top + to.height / 2 - y;
+      const lift = Math.min(44, y / 2);
+      const id = (this.planFlightId || 0) + 1;
+      this.planFlightId = id;
+
+      const style = [
+        `left: ${x}px`,
+        `top: ${y}px`,
+        `--plan-flight-x: ${dx}px`,
+        `--plan-flight-y: ${dy}px`,
+        `--plan-flight-lift: ${-lift}px`,
+        `--plan-flight-duration: ${PLAN_FLIGHT_DURATION}ms`,
+      ].join("; ");
+      this.setData({ planFlights: [...this.data.planFlights, { id, style }] });
+
+      setTimeout(() => {
+        if (this.planFlightSession === session) {
+          this.setData({ planFlights: this.data.planFlights.filter((flight) => flight.id !== id) });
+        }
+      }, PLAN_FLIGHT_DURATION + 80);
+    });
   },
 
   updateCartInfo() {
-    this.setData({ cartCount: app.getCartItems().length });
+    this.setData({ cartCount: app.getCartCount() });
   },
 
   navigateToCart() {

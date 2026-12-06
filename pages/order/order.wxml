@@ -43,7 +43,7 @@
               </view>
             </view>
           </button>
-          <button wx:if="{{item.isAvailable !== false}}" class="dish-add icon-button" aria-label="将{{item.name}}加入计划" catchtap="addToCart" data-dish="{{item}}">
+          <button wx:if="{{item.isAvailable !== false}}" id="plan-add-{{index}}" class="dish-add icon-button" aria-label="将{{item.name}}加入计划" catchtap="addToCart" data-dish="{{item}}">
             <t-icon name="add-circle-filled" size="40rpx" />
           </button>
         </view>
@@ -61,10 +61,14 @@
 
   <view class="plan-bar">
     <view class="plan-summary">
-      <image class="plan-icon" src="/images/menu.png" mode="aspectFit" />
-      <text>已选 {{cartCount}} 道</text>
+      <image id="plan-flight-target" class="plan-icon" src="/images/menu.png" mode="aspectFit" />
+      <text>已选 {{cartCount}} 份</text>
     </view>
     <button class="plan-button {{cartCount > 0 ? 'plan-button-active' : ''}}" bindtap="navigateToCart">查看计划</button>
+  </view>
+
+  <view wx:for="{{planFlights}}" wx:key="id" class="plan-flight" style="{{item.style}}" aria-hidden="true">
+    <view class="plan-flight-dot" />
   </view>
 
   <view class="dish-detail-modal" wx:if="{{showDishDetail}}">

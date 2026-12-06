@@ -3,7 +3,7 @@
   <view class="cart-list">
     <view wx:if="{{cartItems.length > 0}}">
       <view class="cart-header">
-        <text class="cart-title">已选菜品</text>
+        <text class="cart-title">{{cartItems.length}} 道菜 · 共 {{cartCount}} 份</text>
         <view class="cart-clear" bindtap="clearCart">清空计划</view>
       </view>
       <view class="cart-items">
