@@ -36,7 +36,7 @@ const dishesApi = {
     // 构建完整URL
     const url = `/api/dishes${queryString}`;
 
-    return request(url, "GET", {}, false).then((res) => {
+    return request(url, "GET", {}).then((res) => {
       if (res?.success && Array.isArray(res.data)) {
         const data = res.data.map(normalizeDish);
         return { ...res, data };

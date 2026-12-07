@@ -7,7 +7,7 @@ const categoryApi = {
     const queryParams = [];
     if (params.withDishCount !== undefined) queryParams.push(`withDishCount=${params.withDishCount}`);
     const queryString = queryParams.length ? `?${queryParams.join("&")}` : "";
-    return request(`/api/categories${queryString}`, "GET", {}, false).then((res) => {
+    return request(`/api/categories${queryString}`, "GET", {}).then((res) => {
       if (res?.success && Array.isArray(res.data)) {
         const data = res.data.map((category) => ({
           ...category,

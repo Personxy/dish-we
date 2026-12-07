@@ -1,6 +1,6 @@
 <view class="order-container">
-  <view class="menu-toolbar">
-    <button class="profile-button icon-button" aria-label="{{hasToken ? '个人资料' : '登录'}}" bindtap="openProfile">
+  <view class="menu-toolbar" wx:if="{{hasToken}}">
+    <button class="profile-button icon-button" aria-label="个人资料" bindtap="openProfile">
       <image class="profile-avatar" src="{{avatar}}" mode="aspectFill" />
     </button>
     <view class="search-bar">
@@ -19,7 +19,11 @@
     </button>
   </view>
 
-  <view class="content-area">
+  <view class="login-state" wx:if="{{!hasToken}}">
+    <text class="login-state-title">登录后查看菜谱</text>
+    <button class="login-state-button" bindtap="openLogin">去登录</button>
+  </view>
+  <view class="content-area" wx:else>
     <scroll-view class="category-list" scroll-y aria-label="菜品分类">
       <button class="category-item {{categoryId === '' ? 'category-active' : ''}}" bindtap="selectCategory" data-id="">
         <text>全部</text>
@@ -54,12 +58,11 @@
       </view>
       <view class="list-state" wx:elif="{{!filteredDishes.length}}">
         <text>{{searchKeyword ? '没有找到相关菜品' : (categoryId ? '这个分类还没有菜' : '暂无菜品')}}</text>
-        <button wx:if="{{!hasToken}}" class="text-button" bindtap="openProfile">去登录</button>
       </view>
     </scroll-view>
   </view>
 
-  <view class="plan-bar">
+  <view class="plan-bar" wx:if="{{hasToken}}">
     <view class="plan-summary">
       <image id="plan-flight-target" class="plan-icon" src="/images/menu.png" mode="aspectFit" />
       <text>已选 {{cartCount}} 份</text>

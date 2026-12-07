@@ -57,12 +57,14 @@ const request = (url, method, data, needToken = true) => {
         if (res.statusCode === 200 || res.statusCode === 201) {
           resolve(res.data);
         } else if (res.statusCode === 401) {
-          clearAuth();
-          wx.showToast({
-            title: "登录已过期，请重新登录",
-            icon: "none",
-            duration: 2000,
-          });
+          if (token && token === getToken()) {
+            clearAuth();
+            wx.showToast({
+              title: "登录已过期，请重新登录",
+              icon: "none",
+              duration: 2000,
+            });
+          }
           reject(new Error("登录已过期，请重试"));
         } else {
           const message =

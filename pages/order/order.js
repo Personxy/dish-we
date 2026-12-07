@@ -23,7 +23,7 @@ Page({
     searchInput: "",
     searchKeyword: "",
     filteredDishes: [],
-    isLoading: true,
+    isLoading: false,
     listError: false,
     currentPage: 0,
     hasMore: false,
@@ -45,7 +45,8 @@ Page({
     this.menuToken = token;
     this.syncProfile();
     this.updateCartInfo();
-    if (token && tokenChanged) {
+    if (!token) return;
+    if (tokenChanged) {
       app.getUserInfo().then(() => this.syncProfile());
     }
 
@@ -71,10 +72,34 @@ Page({
 
   syncProfile() {
     const hasToken = !!wx.getStorageSync("token");
-    const profile = hasToken ? wx.getStorageSync("userInfo") : null;
+    if (!hasToken) {
+      this.menuToken = "";
+      this.categoryRequest = null;
+      this.listRequestId = (this.listRequestId || 0) + 1;
+      this.setData({
+        hasToken: false,
+        isAdmin: false,
+        avatar: AVATAR,
+        showInactive: false,
+        showDishDetail: false,
+        currentDish: {},
+        categories: [],
+        categoryId: "",
+        searchInput: "",
+        searchKeyword: "",
+        filteredDishes: [],
+        currentPage: 0,
+        hasMore: false,
+        isLoading: false,
+        listError: false,
+      });
+      return;
+    }
+
+    const profile = wx.getStorageSync("userInfo");
     const isAdmin = profile?.role === "admin";
     const wasShowingInactive = this.data.showInactive;
-    this.setData({ hasToken, isAdmin, avatar: profile?.avatar || AVATAR });
+    this.setData({ hasToken: true, isAdmin, avatar: profile?.avatar || AVATAR });
     if (!isAdmin && wasShowingInactive) {
       this.setData({ showInactive: false, showDishDetail: false, filteredDishes: [] });
       this.loadDishes();
@@ -97,7 +122,9 @@ Page({
         this.loadDishes();
       }
     } catch (error) {
-      if (this.categoryRequest === request) wx.showToast({ title: "获取分类失败", icon: "none" });
+      if (this.categoryRequest !== request) return;
+      this.syncProfile();
+      if (this.data.hasToken) wx.showToast({ title: "获取分类失败", icon: "none" });
     }
   },
 
@@ -169,11 +196,15 @@ Page({
   },
 
   openProfile() {
-    if (this.data.hasToken) {
-      wx.navigateTo({ url: "/pages/userProfile/userProfile" });
-    } else {
-      wx.navigateTo({ url: "/pages/login/login?returnUrl=%2Fpages%2Forder%2Forder" });
+    if (!wx.getStorageSync("token")) {
+      this.openLogin();
+      return;
     }
+    wx.navigateTo({ url: "/pages/userProfile/userProfile" });
+  },
+
+  openLogin() {
+    wx.navigateTo({ url: "/pages/login/login?returnUrl=%2Fpages%2Forder%2Forder" });
   },
 
   openCategoryManager() {
